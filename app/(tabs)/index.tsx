@@ -1,98 +1,302 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { useRouter } from "expo-router";
+import React, { useState, useEffect } from "react"; // ✅ AGREGAR useEffect
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Image,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useAuth } from "../../src/presentation/hooks/useAuth";
+import { useRecipes } from "../../src/presentation/hooks/useRecipes";
+import { globalStyles } from "../../src/styles/globalStyles";
+import {
+  borderRadius,
+  colors,
+  fontSize,
+  spacing,
+} from "../../src/styles/theme";
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const { usuario, cerrarSesion, esChef } = useAuth();
+  const { recetas, cargando, cargarRecetas, buscar, eliminar } = useRecipes();
+  const [busqueda, setBusqueda] = useState("");
+  const [refrescando, setRefrescando] = useState(false);
+  const router = useRouter();
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  // ✅ AGREGAR ESTOS LOGS PARA DEBUG
+  useEffect(() => {
+    console.log("🔍 DEBUG - Usuario:", usuario);
+    console.log("🔍 DEBUG - Es chef?:", esChef);
+    console.log("🔍 DEBUG - Rol:", usuario?.rol);
+  }, [usuario]);
+
+  const handleBuscar = () => {
+    if (busqueda.trim()) {
+      buscar(busqueda.trim().toLowerCase());
+    } else {
+      cargarRecetas();
+    }
+  };
+
+  const handleRefresh = async () => {
+    setRefrescando(true);
+    await cargarRecetas();
+    setRefrescando(false);
+  };
+
+  const handleCerrarSesion = async () => {
+    await cerrarSesion();
+    router.replace("/auth/login");
+  };
+
+  const handleEliminar = (recetaId: string) => {
+    Alert.alert(
+      "Confirmar eliminación",
+      "¿Estás seguro de que quieres eliminar esta receta? Esta acción no se puede deshacer.",
+      [
+        {
+          text: "Cancelar",
+          style: "cancel",
+        },
+        {
+          text: "Eliminar",
+          style: "destructive",
+          onPress: async () => {
+            const resultado = await eliminar(recetaId);
+            if (resultado.success) {
+              Alert.alert("Éxito", "Receta eliminada correctamente");
+            } else {
+              Alert.alert("Error", resultado.error || "No se pudo eliminar");
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  if (!usuario) {
+    return (
+      <View style={globalStyles.loadingContainer}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={globalStyles.container}>
+      <View style={globalStyles.header}>
+        <View>
+          <Text style={styles.saludo}>¡Hola!</Text>
+          <Text style={globalStyles.textSecondary}>{usuario.email}</Text>
+          <Text style={styles.rol}>
+            {usuario.rol === "chef" ? "👨‍🍳 Chef" : "👤 Usuario"}
+            {/* ✅ AGREGAR INDICADOR VISIBLE */}
+            {usuario.rol === "chef" && " - Puedes crear recetas"}
+          </Text>
+          {/* ✅ AGREGAR LOG PARA DEBUG VISUAL */}
+          <Text style={styles.debug}>Debug: Rol = {usuario.rol}, EsChef = {esChef ? 'Sí' : 'No'}</Text>
+        </View>
+        <TouchableOpacity
+          style={[
+            globalStyles.button,
+            globalStyles.buttonDanger,
+            styles.botonCerrar,
+          ]}
+          onPress={handleCerrarSesion}
+        >
+          <Text style={globalStyles.buttonText}>Salir</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* ✅ AGREGAR BOTÓN PARA CHEFS - NUEVA RECETA */}
+      {usuario.rol === "chef" && (
+        <TouchableOpacity
+          style={[globalStyles.button, globalStyles.buttonPrimary, styles.botonNuevaReceta]}
+          onPress={() => router.push("/recipe/crear")}
+        >
+          <Text style={globalStyles.buttonText}>🍳 Crear Nueva Receta</Text>
+        </TouchableOpacity>
+      )}
+
+      <View style={styles.contenedorBusqueda}>
+        <TextInput
+          style={[globalStyles.input, styles.inputBusqueda]}
+          placeholder="Buscar por ingrediente..."
+          value={busqueda}
+          onChangeText={setBusqueda}
+          onSubmitEditing={handleBuscar}
+        />
+        <TouchableOpacity
+          style={[
+            globalStyles.button,
+            globalStyles.buttonPrimary,
+            styles.botonBuscar,
+          ]}
+          onPress={handleBuscar}
+        >
+          <Text style={styles.iconoBuscar}>🔍</Text>
+        </TouchableOpacity>
+      </View>
+
+      {cargando ? (
+        <ActivityIndicator
+          size="large"
+          color={colors.primary}
+          style={{ marginTop: spacing.lg }}
+        />
+      ) : (
+        <FlatList
+          data={recetas}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ padding: spacing.md }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refrescando}
+              onRefresh={handleRefresh}
+            />
+          }
+          ListEmptyComponent={
+            <Text style={globalStyles.emptyState}>
+              No hay recetas disponibles
+            </Text>
+          }
+          renderItem={({ item }) => (
+            <View style={globalStyles.card}>
+              {item.imagen_url ? (
+                <Image
+                  source={{ uri: item.imagen_url }}
+                  style={globalStyles.cardImage}
+                />
+              ) : (
+                <View style={styles.imagenPlaceholder}>
+                  <Text style={globalStyles.textTertiary}>Sin imagen</Text>
+                </View>
+              )}
+
+              <View style={styles.infoReceta}>
+                <Text style={styles.tituloReceta}>{item.titulo}</Text>
+                <Text style={globalStyles.textSecondary} numberOfLines={2}>
+                  {item.descripcion}
+                </Text>
+                <Text style={styles.ingredientes}>
+                  🥘 {item.ingredientes.slice(0, 3).join(", ")}
+                  {item.ingredientes.length > 3 && "..."}
+                </Text>
+              </View>
+
+              {/* Botones de acción para el chef dueño */}
+              {usuario?.id === item.chef_id && (
+                <View style={styles.botonesAccion}>
+                  <TouchableOpacity
+                    style={[
+                      globalStyles.button,
+                      globalStyles.buttonSecondary,
+                      styles.botonAccion,
+                    ]}
+                    onPress={() => router.push(`/recipe/editar?id=${item.id}`)}
+                  >
+                    <Text style={globalStyles.buttonText}>✏️ Editar</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      globalStyles.button,
+                      globalStyles.buttonDanger,
+                      styles.botonAccion,
+                    ]}
+                    onPress={() => handleEliminar(item.id)}
+                  >
+                    <Text style={globalStyles.buttonText}>🗑️ Eliminar</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
+        />
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  saludo: {
+    fontSize: fontSize.xl,
+    fontWeight: "bold",
+    color: colors.textPrimary,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  rol: {
+    fontSize: fontSize.xs,
+    color: colors.primary,
+    marginTop: spacing.xs / 2,
+    fontWeight: "500",
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  debug: {
+    fontSize: 10,
+    color: 'red',
+    marginTop: 5,
+  },
+  botonCerrar: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  botonNuevaReceta: {
+    margin: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: 0,
+  },
+  contenedorBusqueda: {
+    flexDirection: "row",
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  inputBusqueda: {
+    flex: 1,
+    marginBottom: 0,
+  },
+  botonBuscar: {
+    width: 50,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  iconoBuscar: {
+    fontSize: fontSize.lg,
+  },
+  imagenPlaceholder: {
+    width: "100%",
+    height: 200,
+    backgroundColor: colors.borderLight,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: borderRadius.md,
+  },
+  infoReceta: {
+    paddingTop: spacing.md,
+  },
+  tituloReceta: {
+    fontSize: fontSize.lg,
+    fontWeight: "bold",
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+  },
+  ingredientes: {
+    fontSize: fontSize.xs,
+    color: colors.primary,
+    marginTop: spacing.xs,
+  },
+  botonesAccion: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  botonAccion: {
+    flex: 1,
+    paddingVertical: spacing.sm,
   },
 });
+

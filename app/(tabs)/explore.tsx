@@ -1,112 +1,129 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useRouter } from "expo-router";
+import { useAuth } from "../../src/presentation/hooks/useAuth";
+import { useEffect, useState } from "react";
+import {
+  View,
+  ActivityIndicator,
+  Text,
+  StyleSheet,
+  TouchableOpacity
+} from "react-native";
+import { colors, fontSize, spacing } from "../../src/styles/theme";
+import { globalStyles } from "../../src/styles/globalStyles";
 
-import { Collapsible } from '@/components/ui/collapsible';
-import { ExternalLink } from '@/components/external-link';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Fonts } from '@/constants/theme';
+export default function ExploreScreen() {
+  const router = useRouter();
+  const { usuario } = useAuth();
+  const [cargando, setCargando] = useState(true);
 
-export default function TabTwoScreen() {
+  useEffect(() => {
+    console.log("🔍 Explore - Usuario rol:", usuario?.rol);
+    console.log("🔍 Explore - Usuario completo:", usuario);
+
+    if (usuario) {
+      // Si es chef, redirigir a crear receta
+      if (usuario.rol === "chef") {
+        console.log("✅ Redirigiendo CHEF a crear receta");
+        router.replace("/recipe/crear");
+      } else {
+        console.log("❌ Usuario NO es chef, mostrando pantalla de exploración");
+        setCargando(false);
+      }
+    } else {
+      console.log("❌ No hay usuario logueado en explore");
+      setCargando(false);
+    }
+  }, [usuario]);
+
+  // Si está cargando, mostrar spinner
+  if (cargando) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={styles.textoCargando}>Cargando...</Text>
+      </View>
+    );
+  }
+
+  // Si no es chef, mostrar pantalla de exploración para usuarios normales
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#D0D0D0', dark: '#353636' }}
-      headerImage={
-        <IconSymbol
-          size={310}
-          color="#808080"
-          name="chevron.left.forwardslash.chevron.right"
-          style={styles.headerImage}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText
-          type="title"
-          style={{
-            fontFamily: Fonts.rounded,
-          }}>
-          Explore
-        </ThemedText>
-      </ThemedView>
-      <ThemedText>This app includes example code to help you get started.</ThemedText>
-      <Collapsible title="File-based routing">
-        <ThemedText>
-          This app has two screens:{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/explore.tsx</ThemedText>
-        </ThemedText>
-        <ThemedText>
-          The layout file in <ThemedText type="defaultSemiBold">app/(tabs)/_layout.tsx</ThemedText>{' '}
-          sets up the tab navigator.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/router/introduction">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Android, iOS, and web support">
-        <ThemedText>
-          You can open this project on Android, iOS, and the web. To open the web version, press{' '}
-          <ThemedText type="defaultSemiBold">w</ThemedText> in the terminal running this project.
-        </ThemedText>
-      </Collapsible>
-      <Collapsible title="Images">
-        <ThemedText>
-          For static images, you can use the <ThemedText type="defaultSemiBold">@2x</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">@3x</ThemedText> suffixes to provide files for
-          different screen densities
-        </ThemedText>
-        <Image
-          source={require('@/assets/images/react-logo.png')}
-          style={{ width: 100, height: 100, alignSelf: 'center' }}
-        />
-        <ExternalLink href="https://reactnative.dev/docs/images">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Light and dark mode components">
-        <ThemedText>
-          This template has light and dark mode support. The{' '}
-          <ThemedText type="defaultSemiBold">useColorScheme()</ThemedText> hook lets you inspect
-          what the user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Animations">
-        <ThemedText>
-          This template includes an example of an animated component. The{' '}
-          <ThemedText type="defaultSemiBold">components/HelloWave.tsx</ThemedText> component uses
-          the powerful{' '}
-          <ThemedText type="defaultSemiBold" style={{ fontFamily: Fonts.mono }}>
-            react-native-reanimated
-          </ThemedText>{' '}
-          library to create a waving hand animation.
-        </ThemedText>
-        {Platform.select({
-          ios: (
-            <ThemedText>
-              The <ThemedText type="defaultSemiBold">components/ParallaxScrollView.tsx</ThemedText>{' '}
-              component provides a parallax effect for the header image.
-            </ThemedText>
-          ),
-        })}
-      </Collapsible>
-    </ParallaxScrollView>
+    <View style={globalStyles.container}>
+      <View style={styles.contenido}>
+        <Text style={styles.titulo}>Explorar Recetas</Text>
+
+        {usuario ? (
+          <>
+            <Text style={styles.descripcion}>
+              Hola {usuario.email}! 👋
+            </Text>
+            <Text style={styles.descripcion}>
+              Como usuario, puedes explorar y buscar recetas en la pestaña de inicio.
+            </Text>
+            <Text style={styles.descripcion}>
+              Los chefs pueden crear nuevas recetas, pero actualmente tienes rol de "usuario".
+            </Text>
+
+            <TouchableOpacity
+              style={[globalStyles.button, globalStyles.buttonSecondary, styles.boton]}
+              onPress={() => router.push("/(tabs)")}
+            >
+              <Text style={globalStyles.buttonText}>🏠 Ir al Inicio</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <>
+            <Text style={styles.descripcion}>
+              Inicia sesión para explorar recetas creadas por nuestros chefs.
+            </Text>
+
+            <TouchableOpacity
+              style={[globalStyles.button, globalStyles.buttonPrimary, styles.boton]}
+              onPress={() => router.push("/auth/login")}
+            >
+              <Text style={globalStyles.buttonText}>🔐 Iniciar Sesión</Text>
+            </TouchableOpacity>
+          </>
+        )}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headerImage: {
-    color: '#808080',
-    bottom: -90,
-    left: -35,
-    position: 'absolute',
+  container: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: colors.background,
   },
-  titleContainer: {
-    flexDirection: 'row',
-    gap: 8,
+  contenido: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: spacing.xl,
+  },
+  titulo: {
+    fontSize: fontSize.xxl,
+    fontWeight: "bold",
+    color: colors.textPrimary,
+    marginBottom: spacing.lg,
+    textAlign: "center",
+  },
+  descripcion: {
+    fontSize: fontSize.md,
+    color: colors.textSecondary,
+    textAlign: "center",
+    marginBottom: spacing.md,
+    lineHeight: 22,
+  },
+  textoCargando: {
+    marginTop: spacing.md,
+    fontSize: fontSize.md,
+    color: colors.textSecondary,
+  },
+  boton: {
+    marginTop: spacing.lg,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.md,
   },
 });
